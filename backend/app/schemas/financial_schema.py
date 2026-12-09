@@ -7,6 +7,14 @@ class IncomeStatementRequest(BaseModel):
     interest_expense: float
     taxes: float
 
+class IncomeStatementResponse(BaseModel):
+    gross_profit: float
+    operating_profit: float
+    net_profit: float
+    gross_profit_margin: float
+    operating_profit_margin: float
+    net_profit_margin: float
+
 
 
 
