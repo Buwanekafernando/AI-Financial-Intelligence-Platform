@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 from typing import Annotated
 
@@ -25,7 +26,15 @@ class IncomeStatementRequest(BaseModel):
     def validate_amount(cls, value: object) -> object:
         if isinstance(value, bool) or not isinstance(value, (int, float, Decimal, str)):
             raise ValueError("Expected a monetary number or numeric string")
-        return str(value)
+        token = str(value).strip()
+        if not re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", token):
+            raise ValueError("Expected a finite decimal amount")
+        return token
+
+    @field_validator("*")
+    @classmethod
+    def normalize_zero(cls, value: Decimal) -> Decimal:
+        return value if value else Decimal(0)
 
 
 class IncomeStatementResponse(BaseModel):

@@ -1,14 +1,31 @@
-#python
+# Python and frontend build artifacts
 .venv/
 __pycache__/
 *.pyc
 .pytest_cache/
-
-#environment variables
-.env
-#frontend
 node_modules/
 dist/
 
-#financial documents
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.pfx
+*.p12
+credentials*.json
+secrets/
+.aws/
+
+# Local financial data, exports and database backups
 data/private/
+uploads/
+reports/generated/
+exports/
+backups/
+*.dump
+*.bak
+*.sql.gz
+*.backup
