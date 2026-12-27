@@ -1,76 +1,100 @@
-import json
+"""Deterministic profitability calculations. Inputs are validated at the API boundary."""
+
+from decimal import Context, Decimal, ROUND_HALF_EVEN, localcontext
+from typing import TypedDict
+
+MONEY_DIGITS = 20
+MONEY_PLACES = 4
+RATIO_STEP = Decimal("0.0000000001")
+# Allows 22 integer percentage digits, 10 fractional digits and guard digits.
+CALCULATION = Context(prec=50, rounding=ROUND_HALF_EVEN)
+Amount = Decimal | int | float | str
 
 
-def calculate_gross_profit(revenue:float,cost_of_goods_sold:float) -> float:
-    gross_profit = revenue - cost_of_goods_sold
-    return gross_profit
+class IncomeStatement(TypedDict):
+    revenue: Amount
+    cost_of_goods_sold: Amount
+    operating_expenses: Amount
+    interest_expense: Amount
+    taxes: Amount
 
-def calculate_operation_profit(revenue:float, cost_of_goods_sold:float, operating_expenses:float) -> float:
-    gross_profit = calculate_gross_profit(revenue, cost_of_goods_sold)
-    operation_profit = gross_profit - operating_expenses
-    return operation_profit
 
-def calculate_net_profit(revenue:float, cost_of_goods_sold:float, operating_expenses:float, interest_expense:float, taxes:float) -> float:
-    operation_profit = calculate_operation_profit(revenue, cost_of_goods_sold, operating_expenses)
-    net_profit = operation_profit - interest_expense - taxes
-    return net_profit
+class Analysis(TypedDict):
+    gross_profit: Decimal
+    operating_profit: Decimal
+    net_profit: Decimal
+    gross_profit_margin: Decimal | None
+    operating_profit_margin: Decimal | None
+    net_profit_margin: Decimal | None
 
-def calculate_gross_profit_margin(revenue:float, cost_of_goods_sold:float) -> float:
-    if revenue == 0:
+
+def _amount(value: Amount) -> Decimal:
+    result = Decimal(str(value))
+    if not result.is_finite():
+        raise ValueError("Amounts must be finite")
+    return result
+
+
+def _margin(profit: Decimal, revenue: Decimal) -> Decimal | None:
+    if not revenue:
         return None
-    gross_profit = calculate_gross_profit(revenue, cost_of_goods_sold)
-    gross_profit_margin = (gross_profit / revenue) * 100
-    return gross_profit_margin
-
-def calculate_operating_profit_margin(revenue:float, cost_of_goods_sold:float, operating_expenses:float) -> float:
-    if revenue == 0:
-        return None
-    operation_profit = calculate_operation_profit(revenue, cost_of_goods_sold, operating_expenses)
-    operating_profit_margin = (operation_profit / revenue) * 100
-    return operating_profit_margin
-
-def calculate_net_profit_margin(revenue:float, cost_of_goods_sold:float, operating_expenses:float, interest_expense:float, taxes:float) -> float:
-    if revenue == 0:
-        return None
-    net_profit = calculate_net_profit(revenue, cost_of_goods_sold, operating_expenses, interest_expense, taxes)
-    net_profit_margin = (net_profit / revenue) * 100
-    return net_profit_margin
+    with localcontext(CALCULATION):
+        return (profit * 100 / revenue).quantize(RATIO_STEP)
 
 
-def analyze_income_statement(financial_data: dict) -> dict:
-    revenue = financial_data["revenue"]
-    cost_of_goods_sold = financial_data["cost_of_goods_sold"]
-    operating_expenses = financial_data["operating_expenses"]
-    interest_expense = financial_data["interest_expense"]
-    taxes = financial_data["taxes"]
+def calculate_gross_profit(revenue: Amount, cost_of_goods_sold: Amount) -> Decimal:
+    with localcontext(CALCULATION):
+        return _amount(revenue) - _amount(cost_of_goods_sold)
 
-    gross_profit = calculate_gross_profit(revenue, cost_of_goods_sold)
-    operating_profit = calculate_operation_profit(revenue, cost_of_goods_sold, operating_expenses)
-    net_profit = calculate_net_profit(revenue, cost_of_goods_sold, operating_expenses, interest_expense, taxes)
-    gross_profit_margin = calculate_gross_profit_margin(revenue, cost_of_goods_sold)
-    operating_profit_margin = calculate_operating_profit_margin(revenue, cost_of_goods_sold, operating_expenses)
-    net_profit_margin = calculate_net_profit_margin(revenue, cost_of_goods_sold, operating_expenses, interest_expense, taxes)
 
-    return {
-        "gross_profit": gross_profit,
-        "operating_profit": operating_profit,
-        "net_profit": net_profit,
-        "gross_profit_margin": gross_profit_margin,
-        "operating_profit_margin": operating_profit_margin,
-        "net_profit_margin": net_profit_margin
-    }
-    
+def calculate_operation_profit(
+    revenue: Amount, cost_of_goods_sold: Amount, operating_expenses: Amount
+) -> Decimal:
+    with localcontext(CALCULATION):
+        return calculate_gross_profit(revenue, cost_of_goods_sold) - _amount(operating_expenses)
 
-if __name__ == "__main__":
 
-    financial_data = {
-        "revenue": 1000000,
-        "cost_of_goods_sold": 400000,
-        "operating_expenses": 250000,
-        "interest_expense": 50000,
-        "taxes": 60000
-    }
+def calculate_net_profit(
+    revenue: Amount, cost_of_goods_sold: Amount, operating_expenses: Amount,
+    interest_expense: Amount, taxes: Amount,
+) -> Decimal:
+    with localcontext(CALCULATION):
+        operating = calculate_operation_profit(revenue, cost_of_goods_sold, operating_expenses)
+        return operating - _amount(interest_expense) - _amount(taxes)
 
-    results = analyze_income_statement(financial_data)
 
-    print(json.dumps(results, indent=4))
+def calculate_gross_profit_margin(revenue: Amount, cost_of_goods_sold: Amount) -> Decimal | None:
+    return _margin(calculate_gross_profit(revenue, cost_of_goods_sold), _amount(revenue))
+
+
+def calculate_operating_profit_margin(
+    revenue: Amount, cost_of_goods_sold: Amount, operating_expenses: Amount
+) -> Decimal | None:
+    profit = calculate_operation_profit(revenue, cost_of_goods_sold, operating_expenses)
+    return _margin(profit, _amount(revenue))
+
+
+def calculate_net_profit_margin(
+    revenue: Amount, cost_of_goods_sold: Amount, operating_expenses: Amount,
+    interest_expense: Amount, taxes: Amount,
+) -> Decimal | None:
+    profit = calculate_net_profit(
+        revenue, cost_of_goods_sold, operating_expenses, interest_expense, taxes
+    )
+    return _margin(profit, _amount(revenue))
+
+
+def analyze_income_statement(financial_data: IncomeStatement) -> Analysis:
+    with localcontext(CALCULATION):
+        revenue = _amount(financial_data["revenue"])
+        gross = calculate_gross_profit(revenue, financial_data["cost_of_goods_sold"])
+        operating = gross - _amount(financial_data["operating_expenses"])
+        net = operating - _amount(financial_data["interest_expense"]) - _amount(financial_data["taxes"])
+        return {
+            "gross_profit": gross,
+            "operating_profit": operating,
+            "net_profit": net,
+            "gross_profit_margin": _margin(gross, revenue),
+            "operating_profit_margin": _margin(operating, revenue),
+            "net_profit_margin": _margin(net, revenue),
+        }

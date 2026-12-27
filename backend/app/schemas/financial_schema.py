@@ -1,35 +1,39 @@
-from pydantic import BaseModel
+from decimal import Decimal
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema, field_validator
+
+from app.services.financial_service import MONEY_DIGITS, MONEY_PLACES
+
+Money = Annotated[Decimal, Field(
+    ge=0, max_digits=MONEY_DIGITS, decimal_places=MONEY_PLACES, allow_inf_nan=False
+)]
+ResultNumber = Annotated[Decimal, WithJsonSchema({"type": "number"}, mode="serialization")]
+
 
 class IncomeStatementRequest(BaseModel):
-    revenue: float
-    cost_of_goods_sold: float
-    operating_expenses: float
-    interest_expense: float
-    taxes: float
+    model_config = ConfigDict(extra="forbid")
+
+    revenue: Money
+    cost_of_goods_sold: Money
+    operating_expenses: Money
+    interest_expense: Money
+    taxes: Money
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def validate_amount(cls, value: object) -> object:
+        if isinstance(value, bool) or not isinstance(value, (int, float, Decimal, str)):
+            raise ValueError("Expected a monetary number or numeric string")
+        return str(value)
+
 
 class IncomeStatementResponse(BaseModel):
-    gross_profit: float
-    operating_profit: float
-    net_profit: float
-    gross_profit_margin: float
-    operating_profit_margin: float
-    net_profit_margin: float
+    model_config = ConfigDict(allow_inf_nan=False)
 
-
-
-
-
-
-
-
-if __name__ == "__main__":
-
-    financial_data = IncomeStatementRequest(
-        revenue=1000000,
-        cost_of_goods_sold=400000,
-        operating_expenses=250000,
-        interest_expense=50000,
-        taxes=60000
-    )
-
-    print(financial_data.model_dump())
+    gross_profit: ResultNumber
+    operating_profit: ResultNumber
+    net_profit: ResultNumber
+    gross_profit_margin: ResultNumber | None
+    operating_profit_margin: ResultNumber | None
+    net_profit_margin: ResultNumber | None
