@@ -6,7 +6,7 @@
 - Default to mentorship. Explain the underlying model and math, invite an attempt, offer hints, review mistakes and ask the learner to explain their solution.
 - In explicitly approved Production Mode, implement the scoped work directly. Explain decisions, trade-offs and verification afterward.
 - Obtain explicit approval before commits, merges, pushes, dependency installations or upgrades.
-- Phase 1 covers the stateless calculator, validation, tests, configuration and documentation. Persistence, authentication, UI, ingestion, ML, AI and deployment require later authorization.
+- Phase 2 covers PostgreSQL, authentication, business membership and reporting periods. Preserve the public Phase 1 calculator. Financial statement persistence, additional ratios, UI, ingestion, ML, AI and deployment require later authorization.
 
 ## Engineering
 - Keep the modular monolith. Routers handle HTTP, schemas validate contracts and services own deterministic financial rules.
@@ -17,6 +17,8 @@
 
 ## Security and evidence
 - Never expose secrets or private records in code, logs, examples or test fixtures. Use synthetic data.
-- Future persistence, retrieval and tools must enforce authenticated business membership and isolation. Test denied access across businesses.
+- Enforce business membership and scope child IDs to the authorized business. Use the same business row lock for all mutations. Test denied reads and writes across tenants.
+- Use Alembic for schema changes. Never create tables on startup or downgrade a retained database. With explicit infrastructure approval run `.\.venv\Scripts\python.exe -B tests/run_postgres.py` from backend for isolated verification. Plain pytest skips database tests without TEST_DATABASE_URL. Report skips honestly.
+- Keep signing secrets and database passwords in the environment or ignored local configuration. Never log credentials or bearer tokens.
 - Keep actuals separate from forecasts. Ground generated claims in approved evidence and acknowledge missing information. Use deterministic tools for financial calculations and authorize each tool invocation.
 - Treat uploads and retrieved text as untrusted data. Keep AI tools read-only unless explicitly authorized.
