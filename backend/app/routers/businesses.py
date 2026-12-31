@@ -13,6 +13,9 @@ from app.schemas.platform import (
     PeriodCreate, PeriodOut, PeriodPatch,
 )
 from app.services import business, periods
+from app.db.schema_v1 import statements
+from app.db.repositories import Conflict
+from app.services.statements import audit
 
 router = APIRouter(prefix="/api/v1/businesses", tags=["Businesses"])
 Access = tuple[Business, str]
@@ -58,6 +61,10 @@ def get_business(access: Read):
 
 @router.patch("/{business_id}", response_model=BusinessOut)
 def update_business(data: BusinessPatch, access: Manage, db: DB):
+    if data.base_currency and data.base_currency != access[0].base_currency and db.scalar(
+        select(statements.c.id).filter_by(business_id=access[0].id).limit(1)
+    ):
+        raise Conflict
     for key, value in data.model_dump(exclude_unset=True).items():
         setattr(access[0], key, value)
     flush(db)
@@ -115,5 +122,7 @@ def update_period(period_id: UUID, data: PeriodPatch, access: Edit, db: DB):
 
 
 @router.post("/{business_id}/periods/{period_id}/close", response_model=PeriodOut)
-def close_period(period_id: UUID, access: Manage, db: DB):
-    return periods.close(db, resource(db, Period, access, period_id))
+def close_period(period_id: UUID, access: Manage, db: DB, user: Current):
+    period = periods.close(db, resource(db, Period, access, period_id))
+    audit(db, period, user, "period_closed", old="open")
+    return period

@@ -40,7 +40,9 @@ def tenant(client):
 
 def test_migrations(database):
     assert set(inspect(database).get_table_names()) == {
-        "alembic_version", "users", "businesses", "business_memberships", "financial_periods"
+        "alembic_version", "users", "businesses", "business_memberships", "financial_periods",
+        "financial_statements", "statement_line_items", "account_definitions",
+        "statement_validation_results", "financial_audit_events"
     }
 
 

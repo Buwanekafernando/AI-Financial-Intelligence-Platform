@@ -60,3 +60,32 @@ Mutations lock the authorized business row, then reread the actor's role. This s
 The test runner uses a temporary PostgreSQL cluster. A fixture creates a separate random database, upgrades, downgrades to base, verifies removal, upgrades again and runs Alembic check. Separate SQL tests exercise check constraints and restricted deletion because autogeneration does not compare all constraint expressions.
 
 Before adding statements, give periods a unique (business_id, id) key and reference it with a composite foreign key from statements. Scope every statement and line to its tenant. Lock the same business when checking period status. Preserve approved revisions, currency and source evidence. Prevent currency changes from reinterpreting historical values. Keep forecasts separate from actuals and calculate metrics through the existing Decimal service.
+
+## Revision 0002
+
+```mermaid
+erDiagram
+    BUSINESSES ||--o{ FINANCIAL_PERIODS : owns
+    FINANCIAL_PERIODS ||--o{ FINANCIAL_STATEMENTS : contains
+    FINANCIAL_STATEMENTS o|--o| FINANCIAL_STATEMENTS : precedes
+    FINANCIAL_STATEMENTS ||--o{ STATEMENT_LINE_ITEMS : contains
+    ACCOUNT_DEFINITIONS ||--o{ STATEMENT_LINE_ITEMS : classifies
+    FINANCIAL_STATEMENTS ||--o{ STATEMENT_VALIDATION_RESULTS : checks
+    FINANCIAL_PERIODS ||--o{ FINANCIAL_AUDIT_EVENTS : records
+    FINANCIAL_STATEMENTS o|--o{ FINANCIAL_AUDIT_EVENTS : references
+    USERS ||--o{ FINANCIAL_AUDIT_EVENTS : acts
+```
+
+The five v1 financial tables are declared with SQLAlchemy Core in backend/app/db/schema_v1.py. All use UUIDs and TIMESTAMPTZ. References restrict deletion. No metric cache exists.
+
+- financial_statements stores one revision per row. Business, period, statement type, currency, standalone scope and revision number are unique together. A first revision uses its own ID as series ID. The composite parent key matches the same context and series at the generated previous number n−1. Strict descent prevents cycles. Unique predecessor IDs prevent forks. Partial unique indexes allow at most one active draft/submission and one approved revision.
+- statement_line_items references the business-period-revision tuple. Separate composite keys enforce statement type and taxonomy matching. Unique revision/account pairs carry an exact amount or a documented exclusion, optional source label and reserved JSON source evidence.
+- account_definitions is global, unique by code and taxonomy version. Read-only for runtime. Seeded classification and sign policies drive line guards.
+- statement_validation_results groups structured checks by run and content version with wider NUMERIC(24,4) differences. Successful runs with no findings leave a validation audit event. Failed transitions roll back their findings. Use explicit validation to persist findings separately.
+- financial_audit_events stores actor, tenant, period, optional revision, resource ID, action, state transition, content version and reason. Both history tables index business, period, revision and creation time. Inserts share the mutation transaction. Triggers disallow update and delete.
+
+PostgreSQL guards enforce draft-only line writes, fixed identity and dates, sequential lineage, allowed transitions, complete component sets at submission, manager review and a replacement approval before supersession commits. Deferred triggers require lifecycle events. The authenticated API sets transaction-local actor context. A database login alone is not an independent user identity. See [limitations](technical-debt.md).
+
+Analysis holds a shared business lock until all statements, opening snapshots and comparison sources have been read. All authorized writes and membership changes take the conflicting exclusive business lock and recheck permissions. This gives a consistent set for cooperating API transactions at READ COMMITTED. Keep future writers on the same protocol.
+
+Future extraction should create drafts with reviewed document, page and cell references. Future forecasts must store separate predictions and training cutoffs. Future AI tools must authorize membership and cite approved revision IDs and source evidence. Never use generated text as accounting input without validation.

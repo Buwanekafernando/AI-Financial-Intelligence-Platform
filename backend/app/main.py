@@ -5,6 +5,8 @@ from fastapi.responses import JSONResponse
 
 from app.db.repositories import Conflict
 from app.routers import auth, businesses
+from app.routers import statements
+from app.services.statements import Invalid, Missing
 from app.services.business import Forbidden
 from app.services.periods import DateOrderError
 from app.routers.financial_router import router as financial_router
@@ -20,6 +22,17 @@ app = FastAPI(
 app.include_router(financial_router)
 app.include_router(auth.router)
 app.include_router(businesses.router)
+app.include_router(statements.router)
+
+
+@app.exception_handler(Invalid)
+async def invalid_statement(request: Request, exc: Invalid):
+    return statements.response({"detail": exc.args[0]}, 422)
+
+
+@app.exception_handler(Missing)
+async def missing_statement(request: Request, exc: Missing):
+    return JSONResponse({"detail": "Resource not found"}, status_code=404)
 
 
 @app.exception_handler(RequestValidationError)

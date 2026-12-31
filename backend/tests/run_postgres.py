@@ -34,8 +34,12 @@ def main():
             env["TEST_DATABASE_URL"] = (
                 f"postgresql+psycopg://afi_runner:{password}@127.0.0.1:{port}/afi_test"
             )
+            # Only the runner that just started this disposable cluster provisions roles.
+            subprocess.run([sys.executable, "-B", "-m", "tests.rehearse", directory],
+                           env=env, check=True)
+            env["AFI_REHEARSAL"] = str(Path(directory) / "runtime.env")
             return subprocess.call([sys.executable, "-B", "-m", "pytest", "-p",
-                                    "no:cacheprovider", "-q", "tests", *sys.argv[1:]], env=env)
+                                    "no:cacheprovider", "--assert=plain", "-q", "tests", *sys.argv[1:]], env=env)
         finally:
             subprocess.run(ctl + ["-m", "fast", "stop"], check=True)
 

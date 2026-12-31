@@ -55,6 +55,7 @@ class Period(Mutable, Base):
     __tablename__ = "financial_periods"
     __table_args__ = (
         UniqueConstraint("business_id", "start_date", "end_date"),
+        UniqueConstraint("business_id", "id", name="uq_period_tenant"),
         CheckConstraint("length(btrim(name)) BETWEEN 1 AND 150"),
         CheckConstraint("start_date <= end_date"),
         CheckConstraint("status IN ('open','closed')"),

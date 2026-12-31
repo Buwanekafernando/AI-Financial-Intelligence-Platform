@@ -41,13 +41,41 @@ def database():
                     conn.commit()
                     cfg = Config("alembic.ini")
                     cfg.attributes["connection"] = conn
+                    command.upgrade(cfg, "0001")
+                    conn.execute(text("""
+                        INSERT INTO users(id,email,password_hash) VALUES (gen_random_uuid(),'legacy@example.com','disabled');
+                        INSERT INTO businesses(id,name) VALUES (gen_random_uuid(),'Legacy');
+                        INSERT INTO business_memberships(id,business_id,user_id,role)
+                            SELECT gen_random_uuid(),b.id,u.id,'owner' FROM businesses b CROSS JOIN users u;
+                        INSERT INTO financial_periods(id,business_id,name,start_date,end_date)
+                            SELECT gen_random_uuid(),id,'Legacy','2024-01-01','2024-12-31' FROM businesses
+                    """))
+                    def baseline():
+                        return [conn.execute(text(f"SELECT * FROM {table}")).all()
+                                for table in ("users", "businesses", "business_memberships", "financial_periods")]
+                    before = baseline()
+                    conn.commit()
                     command.upgrade(cfg, "head")
+                    assert baseline() == before
+                    conn.commit()
+                    command.downgrade(cfg, "0001")
+                    assert baseline() == before
+                    conn.commit()
+                    command.upgrade(cfg, "head")
+                    assert baseline() == before
+                    conn.commit()
                     command.downgrade(cfg, "base")
                     assert set(inspect(conn).get_table_names()) <= {"alembic_version"}
                     conn.commit()
                     command.upgrade(cfg, "head")
                     command.check(cfg)
-                yield engine()
+                # Direct SQL tests retain this handle even when a permissions test
+                # switches the application's cached engine to a restricted login.
+                original = engine()
+                try:
+                    yield original
+                finally:
+                    original.dispose()
             finally:
                 engine().dispose()
                 engine.cache_clear()

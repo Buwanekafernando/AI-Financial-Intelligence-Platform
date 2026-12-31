@@ -4,7 +4,7 @@ from uuid import UUID
 import jwt
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.core.security import hasher, issue, subject, verify
 from app.db.models import Business, Membership, User
@@ -65,7 +65,7 @@ def authorize(*roles: str, write: bool = False):
             Business.id == business_id, Membership.user_id == user.id
         )
         # Serialize writes per tenant, then read current privileges after acquiring the lock.
-        business = db.scalar(query.with_for_update(of=Business) if write else query)
+        business = db.scalar(query.with_for_update(of=Business, read=not write))
         if not business:
             raise HTTPException(404, "Resource not found")
         role = db.scalar(select(Membership.role).filter_by(business_id=business_id, user_id=user.id))
@@ -73,6 +73,8 @@ def authorize(*roles: str, write: bool = False):
             raise HTTPException(404, "Resource not found")
         if roles and role not in roles:
             raise HTTPException(403, "Insufficient permissions")
+        if write:
+            db.execute(text("SELECT set_config('afi.actor', :actor, true)"), {"actor": str(user.id)})
         return business, role
 
     return check

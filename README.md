@@ -1,6 +1,6 @@
 # AI Financial Intelligence Platform
 
-A financial analysis platform for small and medium-sized businesses. Phase 2 adds PostgreSQL-backed users, businesses, memberships and reporting periods. The public profitability calculator remains stateless. Use synthetic data locally.
+A financial analysis platform for small and medium-sized businesses. Phase 3 adds versioned income statements, balance sheets, cash flows and 20 on-demand metrics to the authenticated business platform. The public profitability calculator remains stateless. Use synthetic data locally.
 
 ## Architecture and repository
 
@@ -100,33 +100,27 @@ All five fields are required and must use one currency and reporting period. Ent
 
 ## PostgreSQL on Windows
 
-Run from backend. PostgreSQL 18 command-line utilities were verified locally. If necessary add the installed PostgreSQL bin directory to the current shell's PATH. Check the server before creating anything. Use new names if the example role or database already exists. Stop on errors and never repurpose an existing database.
+Run from backend using the local PostgreSQL 18 command-line utilities on PATH. Only provision a fresh development installation after approval. The helper checks for conflicts, uses a hidden administrator prompt and asks for a separate unique migration password of at least 24 characters. Save it in a password manager. Never enter passwords in command arguments or source files.
 
 ```powershell
 pg_isready -h 127.0.0.1 -p 5432
-createuser -h 127.0.0.1 -U postgres --pwprompt --no-superuser --no-createdb --no-createrole afi_dev
-createdb -h 127.0.0.1 -U postgres -O afi_dev afi_dev
-if (!(Test-Path .env)) { Copy-Item .env.example .env }
+# Fresh development installation only, creates afi_dev and revision 0001
+.\.venv\Scripts\python.exe -B provision_dev.py
+# Existing dedicated afi_dev at revision 0001 only, after disposable verification
+.\.venv\Scripts\python.exe -B upgrade_dev.py
+.\.venv\Scripts\python.exe -B -m app.db.session
 ```
 
-Set these values in the ignored backend/.env file or process environment. Environment values take precedence. Restart the API after changes.
+Stop on any provisioning conflict. Database creation is not transactional. Never retry a partial setup without inspection. The upgrade helper uses a separate migration login and a transaction-local owner role. It runs Alembic upgrade 0002, grants application access and runs Alembic check before commit. Use the helpers for this local database. Never run a downgrade on retained data. The public service never creates tables on startup.
 
-| Variable | Purpose |
+| Configuration | Use |
 | --- | --- |
-| DATABASE_URL | Development connection using postgresql+psycopg://afi_dev:URL_ENCODED_PASSWORD@127.0.0.1:5432/afi_dev. Percent-encode reserved password characters. |
-| JWT_SECRET | Independent random signing secret. Use at least 32 random bytes. The example below sets a temporary process value without displaying it. |
-| ISSUER / AUDIENCE | Optional token identifiers, default financial-intelligence-api and financial-intelligence-client. |
-| TEST_DATABASE_URL | Process only. The test runner supplies its own local maintenance URL. Never use a retained database or development credentials. |
+| DATABASE_URL | Restricted afi_app psycopg connection, generated in ignored backend/.env |
+| JWT_SECRET | Generated random secret in the same local file |
+| ISSUER / AUDIENCE | Optional identifiers, default financial-intelligence-api and financial-intelligence-client |
+| TEST_DATABASE_URL | Test-runner process only. Never supply retained data or development credentials. |
 
-```powershell
-$env:JWT_SECRET = & .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"
-.\.venv\Scripts\python.exe -m app.db.session
-.\.venv\Scripts\python.exe -m alembic upgrade head
-.\.venv\Scripts\python.exe -m alembic current
-.\.venv\Scripts\python.exe -m alembic check
-```
-
-The connection check runs SELECT 1. Startup never creates tables. Review generated migrations before applying them. Downgrading revision 0001 drops tables and is only exercised on disposable data. See [database design](docs/database-design.md).
+Keep administrator and migration credentials out of the FastAPI environment. Development uses afi_owner (NOLOGIN), afi_migrator (explicit SET ROLE only) and afi_app (restricted DML). Do not override local configuration with stale process environment variables. See [database design](docs/database-design.md).
 
 ### Full verification
 
@@ -165,7 +159,7 @@ Collections use offset=0 and limit=50 by default, with limit from 1 to 100. Crea
 | Create or edit open periods | Yes | Yes | Yes | No |
 | Close periods | Yes | Yes | No | No |
 
-An owner must remain. Role names are lowercase. No public user directory exists. Base currency defaults to LKR. Supported uppercase codes are LKR, INR, USD, EUR and GBP, a product allowlist with no exchange-rate conversion. Dates are inclusive. A one-day period is valid. Exact same-business date duplicates are prohibited. Monthly, quarterly and annual ranges may overlap. Closed periods cannot be reopened.
+An owner must remain. Role names are lowercase. No public user directory exists. Base currency defaults to LKR. Supported uppercase codes are LKR, INR, USD, EUR and GBP, a product allowlist with no exchange-rate conversion. Dates are inclusive. A one-day period is valid. Exact same-business date duplicates are prohibited. Monthly, quarterly and annual ranges may overlap. Only an owner may reopen a closed period with a recorded reason.
 
 ### Local example
 
@@ -188,4 +182,14 @@ Invoke-RestMethod "$base/periods" -Headers $headers -Method Post -ContentType ap
 
 Development only. Before handling customer data, address TLS, rate limits, secret rotation, backup and recovery, audit logging and defense in depth for tenant isolation. Duplicate registration can reveal an existing email. There is no email verification, password recovery, MFA, refresh token or per-token revocation. Discarding a token does not invalidate a stolen copy. The health endpoint checks application liveness only.
 
-Next planned work covers approved financial statements, reconciliation and ratios. Frontend, ingestion, forecasting and AI remain future phases.
+## Financial reporting
+
+Use an authenticated business period. Save component lines in drafts, validate, submit a reviewed version and approve it before requesting analysis. Keep approved records immutable. The API has 43 operations. The public calculator's simplified five-input policy remains unchanged.
+
+- [Account taxonomy](docs/financial-account-taxonomy.md)
+- [Calculations and reconciled synthetic example](docs/financial-calculation-reference.md)
+- [Approvals, corrections and period reopening](docs/financial-statement-workflow.md)
+- [REST operations and example](docs/financial-api-reference.md)
+- [Security limitations and technical debt](docs/technical-debt.md)
+
+The disposable runner also rehearses separate database roles, grants and migrations in a temporary afi_dev on its random port. It never uses the persistent database. The runtime privilege test uses the temporary restricted login. The other integration fixtures use their own newly created test database. Run the suite before touching persistent data. Frontend, ingestion, forecasting and AI remain future phases.

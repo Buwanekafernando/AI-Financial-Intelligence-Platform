@@ -2,6 +2,7 @@ from alembic import context
 
 from app.core.config import DatabaseSettings
 from app.db.models import Base
+from app.db import schema_v1  # register financial tables
 from app.db.session import connect
 
 

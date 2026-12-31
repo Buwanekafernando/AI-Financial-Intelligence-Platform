@@ -6,7 +6,9 @@
 - Default to mentorship. Explain the underlying model and math, invite an attempt, offer hints, review mistakes and ask the learner to explain their solution.
 - In explicitly approved Production Mode, implement the scoped work directly. Explain decisions, trade-offs and verification afterward.
 - Obtain explicit approval before commits, merges, pushes, dependency installations or upgrades.
-- Phase 2 covers PostgreSQL, authentication, business membership and reporting periods. Preserve the public Phase 1 calculator. Financial statement persistence, additional ratios, UI, ingestion, ML, AI and deployment require later authorization.
+- Phase 3 covers approved statements, revisions, reconciliation, period reopening and financial analysis. Preserve Phase 1 and 2 behavior. UI, ingestion, ML, AI and deployment require later authorization.
+- Preserve historical taxonomy and calculation implementations with their golden fixtures. Never overwrite approved amounts. Keep one shared business lock across analysis reads and an exclusive lock across mutations, authorization rechecks and audit insertion.
+- Never use the migration login in FastAPI. Use the interactive upgrade helper only on the approved dedicated database after successful disposable verification. Keep .env ignored.
 
 ## Engineering
 - Keep the modular monolith. Routers handle HTTP, schemas validate contracts and services own deterministic financial rules.
