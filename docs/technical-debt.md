@@ -1,0 +1,8 @@
+# Phase 3 limitations
+
+- The database owner or superuser can change privileges, disable triggers or rewrite history. Audit rows are append-only for the application, without external tamper-evident storage. Line edit events identify the resource and version, without recording full draft before/after snapshots.
+- The application verifies human identity, business permissions and financial reconciliation. A compromised database login can forge transaction-local actor context, query across businesses or insert fabricated events. Row-level security, isolated database identities, independent audit retention and narrower stored-procedure privileges remain future work.
+- Use a separate migration process. Never put elevated credentials into runtime settings. Local development does not provide production TLS, MFA, token revocation, rotation, rate limits, recovery or backup procedures.
+- The reporting model is standalone, single currency, without a ledger, credit adjustments, automatic currency conversion, regulatory certification or tax filing. Custom labels are per line. Nonstandard periods are not automatically compared. Control reporting currency and inclusive dates before entry.
+- Business-level locking trades write throughput for consistency. Measure contention before moving to finer locks. Preserve the source IDs from each report. Recreating an entire historical snapshot by supplied revision bundle is a future endpoint.
+- HTTPX TestClient emits the known deprecation warning. No coverage dependency is installed. Pytest assertion rewriting is disabled in the isolated runner to avoid expanding credentials on failures. Keep test data synthetic and never enable local-variable dumps.
