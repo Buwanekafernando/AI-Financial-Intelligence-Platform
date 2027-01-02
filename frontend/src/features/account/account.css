@@ -1,0 +1,14 @@
+.account-layout { display:grid; grid-template-columns:1fr minmax(340px,440px); gap:8%; align-items:center; padding-block:clamp(32px,6vh,80px) }
+.account-layout .card { padding:clamp(20px,3vw,36px) }
+.password-field { position:relative }
+.password-field input { padding-right:52px }
+.password-field button { position:absolute; bottom:1px; right:1px; width:44px; height:44px; display:grid; place-items:center; border-radius:8px }
+.workspace-list { display:grid; gap:20px; max-width:760px; padding-block:48px }
+.workspace-choice { display:flex; gap:14px; width:100%; text-align:left; padding:16px; align-items:center; border-top:1px solid var(--border); font-weight:600 }
+.workspace-choice svg { flex:none; color:var(--primary) }
+.workspace-choice span { flex:1 }
+.workspace-choice small { display:block; color:var(--muted); font-weight:500; text-transform:capitalize }
+.site nav .join { background:var(--primary); color:var(--on-primary); padding:0 14px; border-radius:8px }
+.site header nav .join:hover,.site header nav .join[aria-current] { color:var(--on-primary) }
+@media(min-width:901px) { .site header nav { gap:clamp(12px,1.8vw,28px) } }
+@media(max-width:800px) { .account-layout { grid-template-columns:1fr; gap:8px; max-width:540px } }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { CheckCircle2, Clock3, FilePenLine, CircleAlert } from 'lucide-react'
 import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingIndicator, PageHeader } from '../../components/ui'
 import { FinancialMetricCard } from '../../components/FinancialMetricCard'
@@ -17,6 +18,7 @@ export default function Preview() {
         <p className="eyebrow">Fintrix / Design preview</p>
         <PageHeader title="Financial clarity. Intelligent decisions.">
           Component examples with synthetic data only.
+          <p className="mt-3"><Link to="/preview">Explore application layouts →</Link></p>
         </PageHeader>
       </div>
       <svg viewBox="0 0 400 220" aria-hidden="true" fill="none">
@@ -27,9 +29,9 @@ export default function Preview() {
     </section>
     <section>
       <h2>Financial metrics</h2>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="gallery grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {profits.map(([label, value]) => <FinancialMetricCard key={label} label={label} value={value} kind="currency" currency="LKR" />)}
-        <FinancialMetricCard label="Net profit margin" kind="percentage" value="24" comparison="+2 percentage points vs. prior" />
+        <FinancialMetricCard label="Net profit margin" kind="percentage" value="24" comparison="+4 percentage points vs. FY 2024" />
         <FinancialMetricCard label="Current ratio" kind="ratio" value="2.60" />
         <FinancialMetricCard label="Net cash movement" kind="currency" currency="LKR" value="−15,000" />
         <FinancialMetricCard label="Return on assets" kind="percentage" value={null} reason="Missing opening balance" />
